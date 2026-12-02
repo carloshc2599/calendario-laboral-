@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Mi Calendario - Dic 2026 / 2027</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body {
+    background: #0f1419;
+    color: #e6e6e6;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 20px;
+    color: #4fc3f7;
+    font-size: 1.8em;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Vista de meses */
+  .months-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+  .month-card {
+    background: #1a2332;
+    border: 2px solid #2c3e50;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .month-card:hover {
+    background: #243447;
+    border-color: #4fc3f7;
+    transform: translateY(-3px);
+  }
+  .month-card h3 { color: #4fc3f7; margin-bottom: 8px; }
+  .month-card p { font-size: 0.85em; color: #9aa7b4; }
+
+  /* Vista del calendario mensual */
+  .calendar-view { display: none; }
+  .calendar-view.active { display: block; }
+  .cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .cal-header h2 { color: #4fc3f7; }
+  .btn {
+    background: #2c3e50;
+    color: #e6e6e6;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background 0.2s;
+  }
+  .btn:hover { background: #3d566e; }
+  .btn-primary { background: #4fc3f7; color: #0f1419; font-weight: bold; }
+  .btn-primary:hover { background: #29b6f6; }
+
+  .weekdays, .days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+  .weekdays {
+    margin-bottom: 5px;
+  }
+  .weekday {
+    text-align: center;
+    padding: 8px;
+    font-weight: bold;
+    color: #4fc3f7;
+    font-size: 0.85em;
+  }
+  .day {
+    background: #1a2332;
+    border: 2px solid #2c3e50;
+    border-radius: 6px;
+    padding: 10px;
+    min-height: 70px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .day:hover { transform: scale(1.03); border-color: #4fc3f7; }
+  .day.empty { background: transparent; border: none; cursor: default; }
+  .day.empty:hover { transform: none; }
+  .day .num { font-weight: bold; font-size: 1.1em; }
+  .day .info { font-size: 0.7em; margin-top: 4px; color: #9aa7b4; }
+
+  /* Colores según estado */
+  .day.normal { background: #1a2332; border-color: #2c3e50; }
+  .day.festivo { background: #5d3a1f; border-color: #e67e22; }
+  .day.desplazado { background: #1f4d3a; border-color: #2ecc71; }
+  .day.festivo.desplazado { background: #4d3a1f; border-color: #f1c40f; }
+  .day.hoy { box-shadow: 0 0 0 2px #4fc3f7 inset; }
+
+  /* Estadísticas */
+  .stats {
+    background: #1a2332;
+    border: 2px solid #2c3e50;
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+  }
+  .stat-box {
+    text-align: center;
+    padding: 15px;
+    background: #0f1419;
+    border-radius: 8px;
+  }
+  .stat-box .label { color: #9aa7b4; font-size: 0.85em; margin-bottom: 5px; }
+  .stat-box .value { font-size: 1.8em; font-weight: bold; color: #4fc3f7; }
+  .stat-box.hours .value { color: #4fc3f7; }
+  .stat-box.desp .value { color: #2ecc71; }
+  .stat-box.fest .value { color: #e67e22; }
+
+  /* Leyenda */
+  .legend {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+    font-size: 0.85em;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-color {
+    width: 18px; height: 18px; border-radius: 4px;
+    border: 2px solid;
+  }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+  .modal-bg.active { display: flex; }
+  .modal {
+    background: #1a2332;
+    border: 2px solid #4fc3f7;
+    border-radius: 12px;
+    padding: 25px;
+    width: 90%;
+    max-width: 400px;
+  }
+  .modal h3 { color: #4fc3f7; margin-bottom: 15px; }
+  .modal label {
+    display: block;
+    margin: 12px 0 5px;
+    color: #9aa7b4;
+    font-size: 0.9em;
+  }
+  .modal input[type="number"] {
+    width: 100%;
+    padding: 8px;
+    background: #0f1419;
+    border: 1px solid #2c3e50;
+    color: #e6e6e6;
+    border-radius: 6px;
+    font-size: 1em;
+  }
+  .checkbox-group {
+    display: flex;
+    gap: 15px;
+    margin-top: 5px;
+  }
+  .checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #e6e6e6;
+    cursor: pointer;
+    margin: 0;
+  }
+  .modal-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    justify-content: flex-end;
+  }
+  .btn-danger { background: #c0392b; }
+  .btn-danger:hover { background: #e74c3c; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📅 Mi Calendario de Trabajo</h1>
+
+  <!-- Vista de meses -->
+  <div id="monthsView">
+    <h2 style="color:#4fc3f7; margin-bottom:15px;">Diciembre 2026</h2>
+    <div class="months-grid" id="grid2026"></div>
+    <h2 style="color:#4fc3f7; margin:25px 0 15px;">2027</h2>
+    <div class="months-grid" id="grid2027"></div>
+  </div>
+
+  <!-- Vista del calendario -->
+  <div class="calendar-view" id="calendarView">
+    <div class="cal-header">
+      <button class="btn" onclick="volverAMeses()">← Volver</button>
+      <h2 id="calTitle"></h2>
+      <div></div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#1a2332;border-color:#2c3e50;"></div>Día normal</div>
+      <div class="legend-item"><div class="legend-color" style="background:#5d3a1f;border-color:#e67e22;"></div>Festivo</div>
+      <div class="legend-item"><div class="legend-color" style="background:#1f4d3a;border-color:#2ecc71;"></div>Desplazado</div>
+      <div class="legend-item"><div class="legend-color" style="background:#4d3a1f;border-color:#f1c40f;"></div>Festivo + Desplazado</div>
+    </div>
+
+    <div class="weekdays">
+      <div class="weekday">LUN</div>
+      <div class="weekday">MAR</div>
+      <div class="weekday">MIÉ</div>
+      <div class="weekday">JUE</div>
+      <div class="weekday">VIE</div>
+      <div class="weekday">SÁB</div>
+      <div class="weekday">DOM</div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<!-- Modal para editar día -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle">Editar día</h3>
+    <label>¿Es festivo?</label>
+    <div class="checkbox-group">
+      <label><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
+    </div>
+    <label>¿Has desplazado?</label>
+    <div class="checkbox-group">
+      <label><input type="checkbox" id="chkDesplazado"> Sí, he desplazado</label>
+    </div>
+    <label>Horas trabajadas:</label>
+    <input type="number" id="inpHoras" min="0" max="24" step="0.5" placeholder="Ej: 8">
+    <div class="modal-buttons">
+      <button class="btn btn-danger" onclick="borrarDia()">Borrar</button>
+      <button class="btn" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarDia()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const STORAGE_KEY = 'miCalendarioCarlos_v1';
+
+let datos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let mesActual = null; // {year, month}
+let diaSeleccionado = null;
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+}
+
+function keyDia(y, m, d) {
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+
+// Renderizar tarjetas de meses
+function renderMeses() {
+  const g2026 = document.getElementById('grid2026');
+  const g2027 = document.getElementById('grid2027');
+  g2026.innerHTML = '';
+  g2027.innerHTML = '';
+
+  // Diciembre 2026
+  g2026.appendChild(crearTarjetaMes(2026, 11));
+
+  // Todo 2027
+  for (let m = 0; m < 12; m++) {
+    g2027.appendChild(crearTarjetaMes(2027, m));
+  }
+}
+
+function crearTarjetaMes(year, month) {
+  const card = document.createElement('div');
+  card.className = 'month-card';
+  const stats = calcularStatsMes(year, month);
+  card.innerHTML = `
+    <h3>${MESES[month]}</h3>
+    <p>${year}</p>
+    <p>⏱ ${stats.horas}h · 🚗 ${stats.desplazamientos} · 🎉 ${stats.festivos}</p>
+  `;
+  card.onclick = () => abrirMes(year, month);
+  return card;
+}
+
+function abrirMes(year, month) {
+  mesActual = { year, month };
+  document.getElementById('monthsView').style.display = 'none';
+  document.getElementById('calendarView').classList.add('active');
+  document.getElementById('calTitle').textContent = `${MESES[month]} ${year}`;
+  renderCalendario();
+}
+
+function volverAMeses() {
+  document.getElementById('monthsView').style.display = 'block';
+  document.getElementById('calendarView').classList.remove('active');
+  renderMeses();
+}
+
+function renderCalendario() {
+  const { year, month } = mesActual;
+  const grid = document.getElementById('daysGrid');
+  grid.innerHTML = '';
+
+  const primerDia = new Date(year, month, 1);
+  // Lunes = 0, Domingo = 6
+  let inicioSemana = primerDia.getDay() - 1;
+  if (inicioSemana < 0) inicioSemana = 6;
+
+  const diasEnMes = new Date(year, month + 1, 0).getDate();
+  const hoy = new Date();
+  const esHoy = (d) => hoy.getFullYear() === year && hoy.getMonth() === month && hoy.getDate() === d;
+
+  // Celdas vacías al inicio
+  for (let i = 0; i < inicioSemana; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'day empty';
+    grid.appendChild(empty);
+  }
+
+  // Días del mes
+  for (let d = 1; d <= diasEnMes; d++) {
+    const key = keyDia(year, month, d);
+    const info = datos[key] || {};
+    const cell = document.createElement('div');
+    let cls = 'day';
+    if (info.festivo && info.desplazado) cls += ' festivo desplazado';
+    else if (info.festivo) cls += ' festivo';
+    else if (info.desplazado) cls += ' desplazado';
+    else cls += ' normal';
+    if (esHoy(d)) cls += ' hoy';
+    cell.className = cls;
+
+    let infoHtml = '';
+    if (info.horas || info.festivo || info.desplazado) {
+      const partes = [];
+      if (info.horas) partes.push(`⏱ ${info.horas}h`);
+      if (info.festivo) partes.push('🎉');
+      if (info.desplazado) partes.push('🚗');
+      infoHtml = `<div class="info">${partes.join(' ')}</div>`;
+    }
+
+    cell.innerHTML = `<div class="num">${d}</div>${infoHtml}`;
+    cell.onclick = () => abrirDia(year, month, d);
+    grid.appendChild(cell);
+  }
+
+  renderStats();
+}
+
+function abrirDia(y, m, d) {
+  diaSeleccionado = { y, m, d };
+  const key = keyDia(y, m, d);
+  const info = datos[key] || {};
+  document.getElementById('modalTitle').textContent = `${d} de ${MESES[m]} de ${y}`;
+  document.getElementById('chkFestivo').checked = !!info.festivo;
+  document.getElementById('chkDesplazado').checked = !!info.desplazado;
+  document.getElementById('inpHoras').value = info.horas || '';
+  document.getElementById('modalBg').classList.add('active');
+}
+
+function cerrarModal() {
+  document.getElementById('modalBg').classList.remove('active');
+  diaSeleccionado = null;
+}
+
+function guardarDia() {
+  if (!diaSeleccionado) return;
+  const { y, m, d } = diaSeleccionado;
+  const key = keyDia(y, m, d);
+  const festivo = document.getElementById('chkFestivo').checked;
+  const desplazado = document.getElementById('chkDesplazado').checked;
+  const horas = parseFloat(document.getElementById('inpHoras').value) || 0;
+
+  if (!festivo && !desplazado && horas === 0) {
+    delete datos[key];
+  } else {
+    datos[key] = { festivo, desplazado, horas };
+  }
+  save();
+  cerrarModal();
+  renderCalendario();
+}
+
+function borrarDia() {
+  if (!diaSeleccionado) return;
+  const { y, m, d } = diaSeleccionado;
+  const key = keyDia(y, m, d);
+  delete datos[key];
+  save();
+  cerrarModal();
+  renderCalendario();
+}
+
+function calcularStatsMes(year, month) {
+  const diasEnMes = new Date(year, month + 1, 0).getDate();
+  let horas = 0, desplazamientos = 0, festivos = 0;
+  for (let d = 1; d <= diasEnMes; d++) {
+    const info = datos[keyDia(year, month, d)];
+    if (!info) continue;
+    horas += info.horas || 0;
+    if (info.desplazado) desplazamientos++;
+    if (info.festivo) festivos++;
+  }
+  return { horas: Math.round(horas * 10) / 10, desplazamientos, festivos };
+}
+
+function renderStats() {
+  const { year, month } = mesActual;
+  const s = calcularStatsMes(year, month);
+  document.getElementById('stats').innerHTML = `
+    <div class="stat-box hours">
+      <div class="label">Horas trabajadas</div>
+      <div class="value">${s.horas}h</div>
+    </div>
+    <div class="stat-box desp">
+      <div class="label">Desplazamientos</div>
+      <div class="value">${s.desplazamientos}</div>
+    </div>
+    <div class="stat-box fest">
+      <div class="label">Festivos trabajados</div>
+      <div class="value">${s.festivos}</div>
+    </div>
+  `;
+}
+
+// Cerrar modal al hacer clic fuera
+document.getElementById('modalBg').onclick = (e) => {
+  if (e.target.id === 'modalBg') cerrarModal();
+};
+
+// Init
+renderMeses();
+</script>
+</body>
+</html>
