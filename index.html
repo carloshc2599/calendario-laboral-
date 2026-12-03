@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Mi Calendario - Dic 2026 / 2027</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Calendario Laboral</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body {
@@ -74,9 +75,7 @@
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
   }
-  .weekdays {
-    margin-bottom: 5px;
-  }
+  .weekdays { margin-bottom: 5px; }
   .weekday {
     text-align: center;
     padding: 8px;
@@ -101,6 +100,7 @@
   .day .info { font-size: 0.7em; margin-top: 4px; color: #9aa7b4; }
 
   /* Colores según estado */
+  .day.no-trabajado { background: #5d1f1f; border-color: #e74c3c; } /* ROJO */
   .day.normal { background: #1a2332; border-color: #2c3e50; }
   .day.festivo { background: #5d3a1f; border-color: #e67e22; }
   .day.desplazado { background: #1f4d3a; border-color: #2ecc71; }
@@ -127,8 +127,8 @@
   .stat-box .label { color: #9aa7b4; font-size: 0.85em; margin-bottom: 5px; }
   .stat-box .value { font-size: 1.8em; font-weight: bold; color: #4fc3f7; }
   .stat-box.hours .value { color: #4fc3f7; }
-  .stat-box.desp .value { color: #2ecc71; }
   .stat-box.fest .value { color: #e67e22; }
+  .stat-box.desp .value { color: #2ecc71; }
 
   /* Leyenda */
   .legend {
@@ -200,6 +200,13 @@
   }
   .btn-danger { background: #c0392b; }
   .btn-danger:hover { background: #e74c3c; }
+  
+  #detallesTrabajo {
+    display: none;
+    margin-top: 15px;
+    border-top: 1px solid #2c3e50;
+    padding-top: 10px;
+  }
 </style>
 </head>
 <body>
@@ -223,10 +230,10 @@
     </div>
 
     <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#5d1f1f;border-color:#e74c3c;"></div>No trabajado</div>
       <div class="legend-item"><div class="legend-color" style="background:#1a2332;border-color:#2c3e50;"></div>Día normal</div>
       <div class="legend-item"><div class="legend-color" style="background:#5d3a1f;border-color:#e67e22;"></div>Festivo</div>
       <div class="legend-item"><div class="legend-color" style="background:#1f4d3a;border-color:#2ecc71;"></div>Desplazado</div>
-      <div class="legend-item"><div class="legend-color" style="background:#4d3a1f;border-color:#f1c40f;"></div>Festivo + Desplazado</div>
     </div>
 
     <div class="weekdays">
@@ -248,16 +255,25 @@
 <div class="modal-bg" id="modalBg">
   <div class="modal">
     <h3 id="modalTitle">Editar día</h3>
-    <label>¿Es festivo?</label>
+    
+    <label style="font-size: 1.1em; color: #e6e6e6;">¿Has trabajado hoy?</label>
     <div class="checkbox-group">
-      <label><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
+      <label><input type="checkbox" id="chkTrabajado"> Sí, he trabajado</label>
     </div>
-    <label>¿Has desplazado?</label>
-    <div class="checkbox-group">
-      <label><input type="checkbox" id="chkDesplazado"> Sí, he desplazado</label>
+
+    <div id="detallesTrabajo">
+      <label>¿Es festivo?</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
+      </div>
+      <label>¿Has desplazado?</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox" id="chkDesplazado"> Sí, he desplazado</label>
+      </div>
+      <label>Horas trabajadas:</label>
+      <input type="number" id="inpHoras" min="0" max="24" step="0.5" placeholder="Ej: 8">
     </div>
-    <label>Horas trabajadas:</label>
-    <input type="number" id="inpHoras" min="0" max="24" step="0.5" placeholder="Ej: 8">
+
     <div class="modal-buttons">
       <button class="btn btn-danger" onclick="borrarDia()">Borrar</button>
       <button class="btn" onclick="cerrarModal()">Cancelar</button>
@@ -268,10 +284,10 @@
 
 <script>
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const STORAGE_KEY = 'miCalendarioCarlos_v1';
+const STORAGE_KEY = 'miCalendarioCarlos_v2';
 
 let datos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-let mesActual = null; // {year, month}
+let mesActual = null;
 let diaSeleccionado = null;
 
 function save() {
@@ -282,17 +298,18 @@ function keyDia(y, m, d) {
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 
-// Renderizar tarjetas de meses
+// Toggle para mostrar/ocultar detalles
+document.getElementById('chkTrabajado').onchange = function() {
+  document.getElementById('detallesTrabajo').style.display = this.checked ? 'block' : 'none';
+};
+
 function renderMeses() {
   const g2026 = document.getElementById('grid2026');
   const g2027 = document.getElementById('grid2027');
   g2026.innerHTML = '';
   g2027.innerHTML = '';
 
-  // Diciembre 2026
   g2026.appendChild(crearTarjetaMes(2026, 11));
-
-  // Todo 2027
   for (let m = 0; m < 12; m++) {
     g2027.appendChild(crearTarjetaMes(2027, m));
   }
@@ -305,7 +322,7 @@ function crearTarjetaMes(year, month) {
   card.innerHTML = `
     <h3>${MESES[month]}</h3>
     <p>${year}</p>
-    <p>⏱ ${stats.horas}h · 🚗 ${stats.desplazamientos} · 🎉 ${stats.festivos}</p>
+    <p>⏱ ${stats.horasTotales}h · 🎉 ${stats.horasFestivas}h · 🚗 ${stats.desplazamientos}</p>
   `;
   card.onclick = () => abrirMes(year, month);
   return card;
@@ -331,7 +348,6 @@ function renderCalendario() {
   grid.innerHTML = '';
 
   const primerDia = new Date(year, month, 1);
-  // Lunes = 0, Domingo = 6
   let inicioSemana = primerDia.getDay() - 1;
   if (inicioSemana < 0) inicioSemana = 6;
 
@@ -339,33 +355,42 @@ function renderCalendario() {
   const hoy = new Date();
   const esHoy = (d) => hoy.getFullYear() === year && hoy.getMonth() === month && hoy.getDate() === d;
 
-  // Celdas vacías al inicio
   for (let i = 0; i < inicioSemana; i++) {
     const empty = document.createElement('div');
     empty.className = 'day empty';
     grid.appendChild(empty);
   }
 
-  // Días del mes
   for (let d = 1; d <= diasEnMes; d++) {
     const key = keyDia(year, month, d);
     const info = datos[key] || {};
     const cell = document.createElement('div');
     let cls = 'day';
-    if (info.festivo && info.desplazado) cls += ' festivo desplazado';
-    else if (info.festivo) cls += ' festivo';
-    else if (info.desplazado) cls += ' desplazado';
-    else cls += ' normal';
+    
+    if (!info.trabajado && info.trabajado !== undefined) {
+      cls += ' no-trabajado';
+    } else if (info.festivo && info.desplazado) {
+      cls += ' festivo desplazado';
+    } else if (info.festivo) {
+      cls += ' festivo';
+    } else if (info.desplazado) {
+      cls += ' desplazado';
+    } else {
+      cls += ' normal';
+    }
+    
     if (esHoy(d)) cls += ' hoy';
     cell.className = cls;
 
     let infoHtml = '';
-    if (info.horas || info.festivo || info.desplazado) {
+    if (info.trabajado) {
       const partes = [];
       if (info.horas) partes.push(`⏱ ${info.horas}h`);
       if (info.festivo) partes.push('🎉');
       if (info.desplazado) partes.push('🚗');
       infoHtml = `<div class="info">${partes.join(' ')}</div>`;
+    } else if (info.trabajado === false) {
+      infoHtml = `<div class="info">Libre</div>`;
     }
 
     cell.innerHTML = `<div class="num">${d}</div>${infoHtml}`;
@@ -380,10 +405,16 @@ function abrirDia(y, m, d) {
   diaSeleccionado = { y, m, d };
   const key = keyDia(y, m, d);
   const info = datos[key] || {};
+  
   document.getElementById('modalTitle').textContent = `${d} de ${MESES[m]} de ${y}`;
+  document.getElementById('chkTrabajado').checked = !!info.trabajado;
   document.getElementById('chkFestivo').checked = !!info.festivo;
   document.getElementById('chkDesplazado').checked = !!info.desplazado;
   document.getElementById('inpHoras').value = info.horas || '';
+  
+  // Disparar el evento para mostrar/ocultar detalles
+  document.getElementById('chkTrabajado').onchange();
+  
   document.getElementById('modalBg').classList.add('active');
 }
 
@@ -396,15 +427,18 @@ function guardarDia() {
   if (!diaSeleccionado) return;
   const { y, m, d } = diaSeleccionado;
   const key = keyDia(y, m, d);
-  const festivo = document.getElementById('chkFestivo').checked;
-  const desplazado = document.getElementById('chkDesplazado').checked;
-  const horas = parseFloat(document.getElementById('inpHoras').value) || 0;
-
-  if (!festivo && !desplazado && horas === 0) {
-    delete datos[key];
+  
+  const trabajado = document.getElementById('chkTrabajado').checked;
+  
+  if (!trabajado) {
+    datos[key] = { trabajado: false, festivo: false, desplazado: false, horas: 0 };
   } else {
-    datos[key] = { festivo, desplazado, horas };
+    const festivo = document.getElementById('chkFestivo').checked;
+    const desplazado = document.getElementById('chkDesplazado').checked;
+    const horas = parseFloat(document.getElementById('inpHoras').value) || 0;
+    datos[key] = { trabajado: true, festivo, desplazado, horas };
   }
+  
   save();
   cerrarModal();
   renderCalendario();
@@ -422,15 +456,22 @@ function borrarDia() {
 
 function calcularStatsMes(year, month) {
   const diasEnMes = new Date(year, month + 1, 0).getDate();
-  let horas = 0, desplazamientos = 0, festivos = 0;
+  let horasTotales = 0, horasFestivas = 0, desplazamientos = 0;
+  
   for (let d = 1; d <= diasEnMes; d++) {
     const info = datos[keyDia(year, month, d)];
-    if (!info) continue;
-    horas += info.horas || 0;
+    if (!info || !info.trabajado) continue;
+    
+    horasTotales += info.horas || 0;
+    if (info.festivo) horasFestivas += info.horas || 0;
     if (info.desplazado) desplazamientos++;
-    if (info.festivo) festivos++;
   }
-  return { horas: Math.round(horas * 10) / 10, desplazamientos, festivos };
+  
+  return { 
+    horasTotales: Math.round(horasTotales * 10) / 10, 
+    horasFestivas: Math.round(horasFestivas * 10) / 10, 
+    desplazamientos 
+  };
 }
 
 function renderStats() {
@@ -438,26 +479,24 @@ function renderStats() {
   const s = calcularStatsMes(year, month);
   document.getElementById('stats').innerHTML = `
     <div class="stat-box hours">
-      <div class="label">Horas trabajadas</div>
-      <div class="value">${s.horas}h</div>
+      <div class="label">Horas trabajadas (Total)</div>
+      <div class="value">${s.horasTotales}h</div>
+    </div>
+    <div class="stat-box fest">
+      <div class="label">Horas en festivos</div>
+      <div class="value">${s.horasFestivas}h</div>
     </div>
     <div class="stat-box desp">
       <div class="label">Desplazamientos</div>
       <div class="value">${s.desplazamientos}</div>
     </div>
-    <div class="stat-box fest">
-      <div class="label">Festivos trabajados</div>
-      <div class="value">${s.festivos}</div>
-    </div>
   `;
 }
 
-// Cerrar modal al hacer clic fuera
 document.getElementById('modalBg').onclick = (e) => {
   if (e.target.id === 'modalBg') cerrarModal();
 };
 
-// Init
 renderMeses();
 </script>
 </body>
