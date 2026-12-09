@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mi Calendario Laboral</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  * { box-sizing: box-sizing; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body {
     background: #0f1419;
     color: #e6e6e6;
@@ -20,7 +20,6 @@
   }
   .container { max-width: 1200px; margin: 0 auto; }
 
-  /* Vista de meses */
   .months-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -43,8 +42,8 @@
   }
   .month-card h3 { color: #4fc3f7; margin-bottom: 8px; }
   .month-card p { font-size: 0.85em; color: #9aa7b4; }
+  .month-card .saldo { color: #a569bd; font-weight: bold; }
 
-  /* Vista del calendario mensual */
   .calendar-view { display: none; }
   .calendar-view.active { display: block; }
   .cal-header {
@@ -100,14 +99,14 @@
   .day .info { font-size: 0.7em; margin-top: 4px; color: #9aa7b4; }
 
   /* Colores según estado */
-  .day.no-trabajado { background: #5d1f1f; border-color: #e74c3c; } /* ROJO */
+  .day.no-trabajado { background: #5d1f1f; border-color: #e74c3c; }
+  .day.jornada-industrial { background: #4a235a; border-color: #a569bd; }
   .day.normal { background: #1a2332; border-color: #2c3e50; }
   .day.festivo { background: #5d3a1f; border-color: #e67e22; }
   .day.desplazado { background: #1f4d3a; border-color: #2ecc71; }
   .day.festivo.desplazado { background: #4d3a1f; border-color: #f1c40f; }
   .day.hoy { box-shadow: 0 0 0 2px #4fc3f7 inset; }
 
-  /* Estadísticas */
   .stats {
     background: #1a2332;
     border: 2px solid #2c3e50;
@@ -129,8 +128,8 @@
   .stat-box.hours .value { color: #4fc3f7; }
   .stat-box.fest .value { color: #e67e22; }
   .stat-box.desp .value { color: #2ecc71; }
+  .stat-box.jornada .value { color: #a569bd; }
 
-  /* Leyenda */
   .legend {
     display: flex;
     gap: 15px;
@@ -144,7 +143,6 @@
     border: 2px solid;
   }
 
-  /* Modal */
   .modal-bg {
     display: none;
     position: fixed;
@@ -207,13 +205,13 @@
     border-top: 1px solid #2c3e50;
     padding-top: 10px;
   }
+  .jornada-label { color: #a569bd !important; font-weight: bold; }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>📅 Mi Calendario de Trabajo</h1>
 
-  <!-- Vista de meses -->
   <div id="monthsView">
     <h2 style="color:#4fc3f7; margin-bottom:15px;">Diciembre 2026</h2>
     <div class="months-grid" id="grid2026"></div>
@@ -221,7 +219,6 @@
     <div class="months-grid" id="grid2027"></div>
   </div>
 
-  <!-- Vista del calendario -->
   <div class="calendar-view" id="calendarView">
     <div class="cal-header">
       <button class="btn" onclick="volverAMeses()">← Volver</button>
@@ -232,6 +229,7 @@
     <div class="legend">
       <div class="legend-item"><div class="legend-color" style="background:#5d1f1f;border-color:#e74c3c;"></div>No trabajado</div>
       <div class="legend-item"><div class="legend-color" style="background:#1a2332;border-color:#2c3e50;"></div>Día normal</div>
+      <div class="legend-item"><div class="legend-color" style="background:#4a235a;border-color:#a569bd;"></div>Jornada industrial</div>
       <div class="legend-item"><div class="legend-color" style="background:#5d3a1f;border-color:#e67e22;"></div>Festivo</div>
       <div class="legend-item"><div class="legend-color" style="background:#1f4d3a;border-color:#2ecc71;"></div>Desplazado</div>
     </div>
@@ -251,7 +249,6 @@
   </div>
 </div>
 
-<!-- Modal para editar día -->
 <div class="modal-bg" id="modalBg">
   <div class="modal">
     <h3 id="modalTitle">Editar día</h3>
@@ -262,6 +259,12 @@
     </div>
 
     <div id="detallesTrabajo">
+      <div id="jornadaContainer">
+        <label class="jornada-label">🏭 Jornada industrial (resta 1 de los 13 días)</label>
+        <div class="checkbox-group">
+          <label><input type="checkbox" id="chkJornada"> Sí, es jornada industrial</label>
+        </div>
+      </div>
       <label>¿Es festivo?</label>
       <div class="checkbox-group">
         <label><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
@@ -285,6 +288,8 @@
 <script>
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const STORAGE_KEY = 'miCalendarioCarlos_v2';
+const TOTAL_JORNADAS = 13;
+const ANIO_JORNADAS = 2027;
 
 let datos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
 let mesActual = null;
@@ -298,10 +303,21 @@ function keyDia(y, m, d) {
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 
-// Toggle para mostrar/ocultar detalles
 document.getElementById('chkTrabajado').onchange = function() {
   document.getElementById('detallesTrabajo').style.display = this.checked ? 'block' : 'none';
 };
+
+function calcularJornadasRestantes() {
+  let usadas = 0;
+  for (let m = 0; m < 12; m++) {
+    const diasEnMes = new Date(ANIO_JORNADAS, m + 1, 0).getDate();
+    for (let d = 1; d <= diasEnMes; d++) {
+      const info = datos[keyDia(ANIO_JORNADAS, m, d)];
+      if (info && info.jornadaIndustrial) usadas++;
+    }
+  }
+  return TOTAL_JORNADAS - usadas;
+}
 
 function renderMeses() {
   const g2026 = document.getElementById('grid2026');
@@ -319,10 +335,19 @@ function crearTarjetaMes(year, month) {
   const card = document.createElement('div');
   card.className = 'month-card';
   const stats = calcularStatsMes(year, month);
+  const saldo = year === ANIO_JORNADAS ? calcularJornadasRestantes() : null;
+  
+  let saldoHtml = '';
+  if (saldo !== null) {
+    const color = saldo <= 0 ? '#e74c3c' : '#a569bd';
+    saldoHtml = `<p class="saldo" style="color:${color}">🏭 ${saldo} jornadas restantes</p>`;
+  }
+  
   card.innerHTML = `
     <h3>${MESES[month]}</h3>
     <p>${year}</p>
     <p>⏱ ${stats.horasTotales}h · 🎉 ${stats.horasFestivas}h · 🚗 ${stats.desplazamientos}</p>
+    ${saldoHtml}
   `;
   card.onclick = () => abrirMes(year, month);
   return card;
@@ -369,6 +394,8 @@ function renderCalendario() {
     
     if (!info.trabajado && info.trabajado !== undefined) {
       cls += ' no-trabajado';
+    } else if (info.jornadaIndustrial) {
+      cls += ' jornada-industrial';
     } else if (info.festivo && info.desplazado) {
       cls += ' festivo desplazado';
     } else if (info.festivo) {
@@ -385,6 +412,7 @@ function renderCalendario() {
     let infoHtml = '';
     if (info.trabajado) {
       const partes = [];
+      if (info.jornadaIndustrial) partes.push('🏭');
       if (info.horas) partes.push(`⏱ ${info.horas}h`);
       if (info.festivo) partes.push('🎉');
       if (info.desplazado) partes.push('🚗');
@@ -408,13 +436,15 @@ function abrirDia(y, m, d) {
   
   document.getElementById('modalTitle').textContent = `${d} de ${MESES[m]} de ${y}`;
   document.getElementById('chkTrabajado').checked = !!info.trabajado;
+  document.getElementById('chkJornada').checked = !!info.jornadaIndustrial;
   document.getElementById('chkFestivo').checked = !!info.festivo;
   document.getElementById('chkDesplazado').checked = !!info.desplazado;
   document.getElementById('inpHoras').value = info.horas || '';
   
-  // Disparar el evento para mostrar/ocultar detalles
-  document.getElementById('chkTrabajado').onchange();
+  // Mostrar/ocultar jornada industrial solo si es 2027
+  document.getElementById('jornadaContainer').style.display = (y === ANIO_JORNADAS) ? 'block' : 'none';
   
+  document.getElementById('chkTrabajado').onchange();
   document.getElementById('modalBg').classList.add('active');
 }
 
@@ -431,12 +461,13 @@ function guardarDia() {
   const trabajado = document.getElementById('chkTrabajado').checked;
   
   if (!trabajado) {
-    datos[key] = { trabajado: false, festivo: false, desplazado: false, horas: 0 };
+    datos[key] = { trabajado: false, jornadaIndustrial: false, festivo: false, desplazado: false, horas: 0 };
   } else {
+    const jornadaIndustrial = (y === ANIO_JORNADAS) ? document.getElementById('chkJornada').checked : false;
     const festivo = document.getElementById('chkFestivo').checked;
     const desplazado = document.getElementById('chkDesplazado').checked;
     const horas = parseFloat(document.getElementById('inpHoras').value) || 0;
-    datos[key] = { trabajado: true, festivo, desplazado, horas };
+    datos[key] = { trabajado: true, jornadaIndustrial, festivo, desplazado, horas };
   }
   
   save();
@@ -456,7 +487,7 @@ function borrarDia() {
 
 function calcularStatsMes(year, month) {
   const diasEnMes = new Date(year, month + 1, 0).getDate();
-  let horasTotales = 0, horasFestivas = 0, desplazamientos = 0;
+  let horasTotales = 0, horasFestivas = 0, desplazamientos = 0, jornadasIndustriales = 0;
   
   for (let d = 1; d <= diasEnMes; d++) {
     const info = datos[keyDia(year, month, d)];
@@ -465,18 +496,33 @@ function calcularStatsMes(year, month) {
     horasTotales += info.horas || 0;
     if (info.festivo) horasFestivas += info.horas || 0;
     if (info.desplazado) desplazamientos++;
+    if (info.jornadaIndustrial) jornadasIndustriales++;
   }
   
   return { 
     horasTotales: Math.round(horasTotales * 10) / 10, 
     horasFestivas: Math.round(horasFestivas * 10) / 10, 
-    desplazamientos 
+    desplazamientos,
+    jornadasIndustriales
   };
 }
 
 function renderStats() {
   const { year, month } = mesActual;
   const s = calcularStatsMes(year, month);
+  const saldo = year === ANIO_JORNADAS ? calcularJornadasRestantes() : null;
+  
+  let jornadaHtml = '';
+  if (saldo !== null) {
+    const color = saldo <= 0 ? '#e74c3c' : '#a569bd';
+    jornadaHtml = `
+      <div class="stat-box jornada">
+        <div class="label">Jornadas industriales restantes</div>
+        <div class="value" style="color:${color}">${saldo}</div>
+      </div>
+    `;
+  }
+  
   document.getElementById('stats').innerHTML = `
     <div class="stat-box hours">
       <div class="label">Horas trabajadas (Total)</div>
@@ -490,6 +536,7 @@ function renderStats() {
       <div class="label">Desplazamientos</div>
       <div class="value">${s.desplazamientos}</div>
     </div>
+    ${jornadaHtml}
   `;
 }
 
