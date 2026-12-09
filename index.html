@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mi Calendario Laboral</title>
 <style>
-  * { box-sizing: box-sizing; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body {
     background: #0f1419;
     color: #e6e6e6;
@@ -98,7 +98,6 @@
   .day .num { font-weight: bold; font-size: 1.1em; }
   .day .info { font-size: 0.7em; margin-top: 4px; color: #9aa7b4; }
 
-  /* Colores según estado */
   .day.no-trabajado { background: #5d1f1f; border-color: #e74c3c; }
   .day.jornada-industrial { background: #4a235a; border-color: #a569bd; }
   .day.normal { background: #1a2332; border-color: #2c3e50; }
@@ -190,6 +189,10 @@
     cursor: pointer;
     margin: 0;
   }
+  .checkbox-group label.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
   .modal-buttons {
     display: flex;
     gap: 10px;
@@ -229,7 +232,7 @@
     <div class="legend">
       <div class="legend-item"><div class="legend-color" style="background:#5d1f1f;border-color:#e74c3c;"></div>No trabajado</div>
       <div class="legend-item"><div class="legend-color" style="background:#1a2332;border-color:#2c3e50;"></div>Día normal</div>
-      <div class="legend-item"><div class="legend-color" style="background:#4a235a;border-color:#a569bd;"></div>Jornada industrial</div>
+      <div class="legend-item"><div class="legend-color" style="background:#4a235a;border-color:#a569bd;"></div>Jornada industrial (festivo)</div>
       <div class="legend-item"><div class="legend-color" style="background:#5d3a1f;border-color:#e67e22;"></div>Festivo</div>
       <div class="legend-item"><div class="legend-color" style="background:#1f4d3a;border-color:#2ecc71;"></div>Desplazado</div>
     </div>
@@ -267,7 +270,7 @@
       </div>
       <label>¿Es festivo?</label>
       <div class="checkbox-group">
-        <label><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
+        <label id="lblFestivo"><input type="checkbox" id="chkFestivo"> Sí, es festivo</label>
       </div>
       <label>¿Has desplazado?</label>
       <div class="checkbox-group">
@@ -303,8 +306,23 @@ function keyDia(y, m, d) {
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 
+// Al marcar "trabajado" → mostrar/ocultar detalles
 document.getElementById('chkTrabajado').onchange = function() {
   document.getElementById('detallesTrabajo').style.display = this.checked ? 'block' : 'none';
+};
+
+// Al marcar "jornada industrial" → marcar festivo automáticamente y bloquearlo
+document.getElementById('chkJornada').onchange = function() {
+  const chkFestivo = document.getElementById('chkFestivo');
+  const lblFestivo = document.getElementById('lblFestivo');
+  if (this.checked) {
+    chkFestivo.checked = true;
+    chkFestivo.disabled = true;
+    lblFestivo.classList.add('disabled');
+  } else {
+    chkFestivo.disabled = false;
+    lblFestivo.classList.remove('disabled');
+  }
 };
 
 function calcularJornadasRestantes() {
@@ -412,9 +430,12 @@ function renderCalendario() {
     let infoHtml = '';
     if (info.trabajado) {
       const partes = [];
-      if (info.jornadaIndustrial) partes.push('🏭');
-      if (info.horas) partes.push(`⏱ ${info.horas}h`);
-      if (info.festivo) partes.push('🎉');
+      if (info.jornadaIndustrial) {
+        partes.push('🏭');
+      } else {
+        if (info.horas) partes.push(`⏱ ${info.horas}h`);
+        if (info.festivo) partes.push('🎉');
+      }
       if (info.desplazado) partes.push('🚗');
       infoHtml = `<div class="info">${partes.join(' ')}</div>`;
     } else if (info.trabajado === false) {
@@ -444,7 +465,11 @@ function abrirDia(y, m, d) {
   // Mostrar/ocultar jornada industrial solo si es 2027
   document.getElementById('jornadaContainer').style.display = (y === ANIO_JORNADAS) ? 'block' : 'none';
   
+  // Disparar lógica de trabajado
   document.getElementById('chkTrabajado').onchange();
+  // Disparar lógica de jornada → festivo automático
+  document.getElementById('chkJornada').onchange();
+  
   document.getElementById('modalBg').classList.add('active');
 }
 
@@ -464,7 +489,8 @@ function guardarDia() {
     datos[key] = { trabajado: false, jornadaIndustrial: false, festivo: false, desplazado: false, horas: 0 };
   } else {
     const jornadaIndustrial = (y === ANIO_JORNADAS) ? document.getElementById('chkJornada').checked : false;
-    const festivo = document.getElementById('chkFestivo').checked;
+    // Si es jornada industrial, festivo es true automáticamente
+    const festivo = jornadaIndustrial ? true : document.getElementById('chkFestivo').checked;
     const desplazado = document.getElementById('chkDesplazado').checked;
     const horas = parseFloat(document.getElementById('inpHoras').value) || 0;
     datos[key] = { trabajado: true, jornadaIndustrial, festivo, desplazado, horas };
